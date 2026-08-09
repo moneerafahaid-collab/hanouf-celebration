@@ -12,7 +12,11 @@ from components.celebration import DEFAULT_VIDEO_SOURCES, _build_html
 
 
 def main() -> None:
-    html = _build_html("assets/license_hanouf.png", list(DEFAULT_VIDEO_SOURCES))
+    html = _build_html(
+        "assets/license_hanouf.png",
+        list(DEFAULT_VIDEO_SOURCES),
+        "assets/celebration_audio.mp4",
+    )
     html = html.replace("background: transparent;", "background: #211508;")
     html = html.replace(
         "height: 900px;\n    max-height: 100vh;\n    border-radius: 28px;",

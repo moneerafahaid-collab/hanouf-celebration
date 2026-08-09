@@ -16,6 +16,7 @@ def render_celebration(
     image_data_url: str,
     height: int = 920,
     video_data_url: str | None = None,
+    audio_data_url: str | None = None,
 ) -> None:
     """Render the full celebration experience with the uploaded image."""
     safe_src = html.escape(image_data_url, quote=True)
@@ -24,17 +25,29 @@ def render_celebration(
         if video_data_url
         else list(DEFAULT_VIDEO_SOURCES)
     )
+    audio_src = html.escape(audio_data_url, quote=True) if audio_data_url else ""
     components.html(
-        _build_html(safe_src, video_sources),
+        _build_html(safe_src, video_sources, audio_src),
         height=height,
         scrolling=False,
     )
 
 
-def _build_html(image_src: str, video_sources: list[str] | None = None) -> str:
+def _build_html(
+    image_src: str,
+    video_sources: list[str] | None = None,
+    audio_src: str = "",
+) -> str:
     sources = video_sources or list(DEFAULT_VIDEO_SOURCES)
     video_tags = "\n".join(
         f'      <source src="{src}" type="video/mp4" />' for src in sources
+    )
+    audio_tag = (
+        f'    <audio id="celebrateAudio" preload="auto" playsinline>'
+        f'<source src="{audio_src}" type="video/mp4" />'
+        f'<source src="{audio_src}" type="audio/mp4" /></audio>'
+        if audio_src
+        else '    <audio id="celebrateAudio" preload="auto"></audio>'
     )
     return f"""
 <!DOCTYPE html>
@@ -467,6 +480,7 @@ def _build_html(image_src: str, video_sources: list[str] | None = None) -> str:
     <video class="bg-video" id="bgVideo" autoplay muted loop playsinline playsInline webkit-playsinline>
 {video_tags}
     </video>
+{audio_tag}
     <div class="vignette"></div>
     <canvas id="fx"></canvas>
     <div class="balloons" id="balloons"></div>
@@ -523,13 +537,35 @@ def _build_html(image_src: str, video_sources: list[str] | None = None) -> str:
   const ctx = canvas.getContext('2d');
   const soundBtn = document.getElementById('soundBtn');
   const bgVideo = document.getElementById('bgVideo');
+  const celebrateAudio = document.getElementById('celebrateAudio');
   const balloonsEl = document.getElementById('balloons');
   const sparkleRing = document.getElementById('sparkleRing');
+  const stage = document.getElementById('stage');
 
   let opened = false;
   let audioCtx = null;
   let soundEnabled = false;
   let celebrateHard = false;
+  let audioStarted = false;
+
+  function startCelebrateAudio() {{
+    if (!celebrateAudio || !celebrateAudio.querySelector('source[src]')) return;
+    celebrateAudio.muted = false;
+    const playPromise = celebrateAudio.play();
+    if (playPromise && playPromise.then) {{
+      playPromise.then(() => {{
+        audioStarted = true;
+        soundEnabled = true;
+        soundBtn.textContent = '🔇 كتم الصوت';
+      }}).catch(() => {{}});
+    }}
+  }}
+
+  function stopCelebrateAudio() {{
+    if (!celebrateAudio) return;
+    celebrateAudio.pause();
+    celebrateAudio.muted = true;
+  }}
 
   function resize() {{
     const rect = canvas.parentElement.getBoundingClientRect();
@@ -673,16 +709,31 @@ def _build_html(image_src: str, video_sources: list[str] | None = None) -> str:
     soundEnabled = !soundEnabled;
     soundBtn.textContent = soundEnabled ? '🔇 كتم الصوت' : '🔊 تشغيل الصوت';
     if (soundEnabled) {{
-      playFanfare();
-      bgVideo.muted = false;
-      bgVideo.play().catch(() => {{}});
+      if (celebrateAudio && celebrateAudio.querySelector('source[src]')) {{
+        if (celebrateAudio.paused || celebrateAudio.ended) {{
+          celebrateAudio.currentTime = 0;
+        }}
+        startCelebrateAudio();
+      }} else {{
+        playFanfare();
+        bgVideo.muted = false;
+        bgVideo.play().catch(() => {{}});
+      }}
     }} else {{
+      stopCelebrateAudio();
       bgVideo.muted = true;
     }}
   }});
 
-  // Autoplay muted video; try unmute path via button only (browser policy)
+  // Autoplay muted background video; start celebration audio as soon as possible
   bgVideo.play().catch(() => {{}});
+  startCelebrateAudio();
+  // Browsers may block autoplay until a gesture — unlock on first tap
+  function unlockAudioOnce() {{
+    startCelebrateAudio();
+    stage.removeEventListener('pointerdown', unlockAudioOnce);
+  }}
+  stage.addEventListener('pointerdown', unlockAudioOnce);
 
   function openEnvelope() {{
     if (opened) return;
@@ -691,9 +742,12 @@ def _build_html(image_src: str, video_sources: list[str] | None = None) -> str:
     hint.classList.add('hide');
     badge.classList.add('show');
     titleWrap.classList.add('show');
+    startCelebrateAudio();
 
     playPop();
-    setTimeout(playFanfare, 180);
+    if (!celebrateAudio || !celebrateAudio.querySelector('source[src]')) {{
+      setTimeout(playFanfare, 180);
+    }}
 
     const rect = envelope.getBoundingClientRect();
     const stageRect = canvas.parentElement.getBoundingClientRect();

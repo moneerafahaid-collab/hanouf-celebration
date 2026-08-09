@@ -431,6 +431,7 @@
       <source src="https://videos.pexels.com/video-files/3129671/3129671-hd_1280_720_30fps.mp4" type="video/mp4" />
       <source src="https://videos.pexels.com/video-files/3129671/3129671-sd_640_360_30fps.mp4" type="video/mp4" />
     </video>
+    <audio id="celebrateAudio" preload="auto" playsinline><source src="assets/celebration_audio.mp4" type="video/mp4" /><source src="assets/celebration_audio.mp4" type="audio/mp4" /></audio>
     <div class="vignette"></div>
     <canvas id="fx"></canvas>
     <div class="balloons" id="balloons"></div>
@@ -487,13 +488,35 @@
   const ctx = canvas.getContext('2d');
   const soundBtn = document.getElementById('soundBtn');
   const bgVideo = document.getElementById('bgVideo');
+  const celebrateAudio = document.getElementById('celebrateAudio');
   const balloonsEl = document.getElementById('balloons');
   const sparkleRing = document.getElementById('sparkleRing');
+  const stage = document.getElementById('stage');
 
   let opened = false;
   let audioCtx = null;
   let soundEnabled = false;
   let celebrateHard = false;
+  let audioStarted = false;
+
+  function startCelebrateAudio() {
+    if (!celebrateAudio || !celebrateAudio.querySelector('source[src]')) return;
+    celebrateAudio.muted = false;
+    const playPromise = celebrateAudio.play();
+    if (playPromise && playPromise.then) {
+      playPromise.then(() => {
+        audioStarted = true;
+        soundEnabled = true;
+        soundBtn.textContent = '🔇 كتم الصوت';
+      }).catch(() => {});
+    }
+  }
+
+  function stopCelebrateAudio() {
+    if (!celebrateAudio) return;
+    celebrateAudio.pause();
+    celebrateAudio.muted = true;
+  }
 
   function resize() {
     const rect = canvas.parentElement.getBoundingClientRect();
@@ -637,16 +660,31 @@
     soundEnabled = !soundEnabled;
     soundBtn.textContent = soundEnabled ? '🔇 كتم الصوت' : '🔊 تشغيل الصوت';
     if (soundEnabled) {
-      playFanfare();
-      bgVideo.muted = false;
-      bgVideo.play().catch(() => {});
+      if (celebrateAudio && celebrateAudio.querySelector('source[src]')) {
+        if (celebrateAudio.paused || celebrateAudio.ended) {
+          celebrateAudio.currentTime = 0;
+        }
+        startCelebrateAudio();
+      } else {
+        playFanfare();
+        bgVideo.muted = false;
+        bgVideo.play().catch(() => {});
+      }
     } else {
+      stopCelebrateAudio();
       bgVideo.muted = true;
     }
   });
 
-  // Autoplay muted video; try unmute path via button only (browser policy)
+  // Autoplay muted background video; start celebration audio as soon as possible
   bgVideo.play().catch(() => {});
+  startCelebrateAudio();
+  // Browsers may block autoplay until a gesture — unlock on first tap
+  function unlockAudioOnce() {
+    startCelebrateAudio();
+    stage.removeEventListener('pointerdown', unlockAudioOnce);
+  }
+  stage.addEventListener('pointerdown', unlockAudioOnce);
 
   function openEnvelope() {
     if (opened) return;
@@ -655,9 +693,12 @@
     hint.classList.add('hide');
     badge.classList.add('show');
     titleWrap.classList.add('show');
+    startCelebrateAudio();
 
     playPop();
-    setTimeout(playFanfare, 180);
+    if (!celebrateAudio || !celebrateAudio.querySelector('source[src]')) {
+      setTimeout(playFanfare, 180);
+    }
 
     const rect = envelope.getBoundingClientRect();
     const stageRect = canvas.parentElement.getBoundingClientRect();

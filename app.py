@@ -12,6 +12,7 @@ from utils import file_to_data_url, image_to_base64, prepare_display_image
 
 ROOT = Path(__file__).resolve().parent
 LOCAL_VIDEO = ROOT / "assets" / "celebration.mp4"
+LOCAL_AUDIO = ROOT / "assets" / "celebration_audio.mp4"
 LICENSE_IMAGE = ROOT / "assets" / "license_hanouf.png"
 
 
@@ -96,10 +97,12 @@ def render_party() -> None:
             return
 
     local_video = file_to_data_url(LOCAL_VIDEO)
+    local_audio = file_to_data_url(LOCAL_AUDIO)
     render_celebration(
         st.session_state.image_b64,
         height=940,
         video_data_url=local_video,
+        audio_data_url=local_audio,
     )
 
 
